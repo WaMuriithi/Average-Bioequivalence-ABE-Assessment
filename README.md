@@ -4,7 +4,7 @@ The analysis follows the steps provided in the the textbook: Bioequivalence and 
 
 ![alt text](image-1.png)
 ## Motivation for the Project
-Kenya's Pharmacy and Poison's Board (PPB) implemented new guidelines requiring Marketing Authorization Holders (MAHs) to provide in-vivo bioequivalence data for biopharmaceutical classification system (BCS) Class II, III, and IV products in 2025. All new applications for covered products havve to provide the data in Module 5 of the dossier and also a standard report of the study in the Bioequivalence Trial Information Form (BTIF). The change requires MAHs and regulatory affairs professionals to develop new competencies in Average Bioequivalence (ABE) bioequivalence data analysis. For small MAHs, proficiency in SAS is lacking and SAS subscriptions are out of reach. R and Python are more widely used open source scripting software with a wide variety of packages for the statistical models required by strict regulatory authorities.
+Kenya's Pharmacy and Poison's Board (PPB) implemented new requirements for Marketing Authorization Holders (MAHs) to provide in-vivo bioequivalence data for biopharmaceutical classification system (BCS) Class II, III, and IV products in 2024. All new applications for covered products have to provide the data in Module 5 of the dossier and also a standard report of the study in the Bioequivalence Trial Information Form (BTIF). A transitional arrangement for already registered products was agreed with the industry, allowing most MAHs to provide the data during re-registration but was abandoned following concerns by the World Health Organization, shifting the deadline for all to December 31st, 2026. These changes require MAHs and regulatory affairs professionals to develop new competencies in Average Bioequivalence (ABE) bioequivalence data analysis. For small MAHs, proficiency in SAS is lacking and SAS subscriptions are out of reach. R and Python are more widely used open source scripting software with a wide variety of packages for the statistical models required by strict regulatory authorities.
 ## Project Steps
 ```
 1. Copy the sample data
@@ -42,18 +42,18 @@ fit <- lmer(value + sequence + period + formulation +
     REML = TRUE
 )
 ```
-+ Least squares (estimated marginal means) were extracted were extracted using the ``emmeans`` package and used to calculate GMR and its 90% confidence interval.
++ Least squares (estimated marginal means) were extracted using the ``emmeans`` package and used to calculate GMR and its 90% confidence interval.
 + The calculated 90% confidence interval was compared with the lower and upper limits (0.8 - 1.25)
 ## Results
-+ Sequence and Period Effects: No statistically significant carryover effect was observed ($p=0.674$ for ``logAUC``), confirming adequate washout period in the study. A statistically significant period effect was observed for ``logAUC`` ($\hat{\Delta}_{Period 2 - Period 1} = -0.08734, p=0.0024$) but this is not considered significant in crossover models as period is a fixed effect.
-+ Variances: ``logAUC`` between-subject variance ($\sigma^2_B = 0.052, SD=0.227$) accounted for most of the observed variability. Residual (within-subject) variance ($\sigma^2_W = 0.011, SD = 0.105$) yielded a low intra-subject coefficient of variation ($CV = 10.52\%$)
-+ Two one-sided tests (TOST) at $\alpha = 0.05$ significance level was performed by constructing two-sided 90% confidence intervals for the GMR ($GMR = \exp(\hat{\mu}_T - \hat{\mu}_R)$) using model-adjusted least-square means with degree of freedom (Kenward-Roger) of 30.
++ Sequence and Period Effects: No statistically significant carryover effect was observed ($p=0.674$ for ``logAUC``), confirming adequate washout period in the study. A statistically significant period effect was observed for ``logAUC`` ($\hat{\Delta}_{Period 2 - Period 1} = -0.08734, p=0.0024$) but this is accounted for in the model as period is a fixed effect.
++ Variances: ``logAUC`` between-subject variance ($\sigma^2_B = 0.052, SD=0.227$) accounted for most of the observed variability. Residual (within-subject) variance ($\sigma^2_W = 0.011, SD = 0.105$) yielded a low intra-subject coefficient of variation ($`CV = 10.52\%`$)
++ Analysis: Two one-sided tests (TOST) at $\alpha = 0.05$ significance level were performed by constructing two-sided 90% confidence intervals for the GMR ($`GMR = \exp(\hat{\mu}_T - \hat{\mu}_R`)$) using model-adjusted least-square means with degree of freedom (Kenward-Roger) of 30.
 
 |Parameter |$\hat{\mu}_T - \hat{\mu}_R$ | SE | df | GMR | 90% CI | 
 |----------|----------------------------|:----:|----|:-----:|:--------:|
 | AUC | -0.01655 | 0.02627 | 30 | 98.36% (0.98) | 94.07% - 102.84% <br>(0.94 - 1.03) |
 | Cmax | -0.03219 | 0.04773 | 30 | 96.83% (0.97) | 89.3% - 105.00% <br>(0.9 - 1.06)|
-+ GMR 90% confidence interals were well within the lower and upper limits of 80%(0.8) - 125%(1.25) to conclude that Test product is bioequvalent to Reference product. As observed from the paired agreement plot, ``logAUC`` showed a narrower confidence interval and a GMR closer to the 1 (100%).
++ Estimates: GMR 90% confidence interals were well within the lower and upper limits of 80%(0.8) - 125%(1.25) to conclude that Test product is bioequvalent to Reference product. As observed from the paired agreement plot, ``logAUC`` showed a narrower confidence interval and a GMR closer to the 1 (100%).
 ## Conclusion
-R (lmerTest, emmeans) and Python (StatsModels) replicate SAS PROC MIXED linear mixed effects models, with R producing matching SAS outputs exactly and Python approximating the outputs to hundredths. The two open source programs provide an accessible option for under-resourced MAHs and regulatory authorities but may present a steep learning curve. Minitab's stat -> Equivalence Tests -> 2x2 Crossover Design provides a point and click interface with the shortest learning curve. However, it as reduced flexibility and may still be inaccessible to players in under-resourced countries. 
+R (lmerTest, emmeans) and Python (StatsModels) replicate SAS PROC MIXED linear mixed effects model, with R estimates matching SAS outputs exactly and Python approximating the outputs to hundredths. The two open source programs provide an accessible option for under-resourced MAHs and regulatory authorities but may present a steeper learning curve. Minitab's Stat -> Equivalence Tests -> 2x2 Crossover Design provides a point and click interface with the shortest learning curve. However, it is less flexible and may still be inaccessible to players in under-resourced countries. 
   
