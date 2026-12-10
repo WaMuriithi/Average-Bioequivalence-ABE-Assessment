@@ -47,7 +47,7 @@ fit <- lmer(value + sequence + period + formulation +
 ## Results
 + Sequence and Period Effects: No statistically significant carryover effect was observed ($p=0.674$ for ``logAUC``), confirming adequate washout period in the study. A statistically significant period effect was observed for ``logAUC`` ($\hat{\Delta}_{Period 2 - Period 1} = -0.08734, p=0.0024$) but this is accounted for in the model as period is a fixed effect.
 + Variances: ``logAUC`` between-subject variance ($\sigma^2_B = 0.052, SD=0.227$) accounted for most of the observed variability. Residual (within-subject) variance ($\sigma^2_W = 0.011, SD = 0.105$) yielded a low intra-subject coefficient of variation ($`CV = 10.52\%`$)
-+ Analysis: Two one-sided tests (TOST) at $\alpha = 0.05$ significance level were performed by constructing two-sided 90% confidence intervals for the GMR ($`GMR = \exp(\hat{\mu}_T - \hat{\mu}_R`)$) using model-adjusted least-square means with degree of freedom (Kenward-Roger) of 30.
++ Analysis: Two one-sided tests (TOST) at $\alpha = 0.05$ significance level were performed by constructing two-sided 90% confidence intervals for the GMR ($`GMR = \exp(\hat{\mu}_T - \hat{\mu}_R)`$) using model-adjusted least-square means with degree of freedom (Kenward-Roger) of 30.
 
 |Parameter |$\hat{\mu}_T - \hat{\mu}_R$ | SE | df | GMR | 90% CI | 
 |----------|----------------------------|:----:|----|:-----:|:--------:|
