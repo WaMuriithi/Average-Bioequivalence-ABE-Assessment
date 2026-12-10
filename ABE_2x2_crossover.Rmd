@@ -1,0 +1,364 @@
+---
+title: "Average Bioequivalence Test"
+output: html_notebook
+---
+```{r}
+library(ggplot2)
+library(patchwork)
+library(emmeans)
+library(lmerTest)
+```
+### Clear environment variables
+```{r}
+rm(list=ls())
+```
+### Data
+NB: Cmax Period 2 for Subject 5 changed from 48 to 418
+```{r}
+RT <- data.frame(
+    subject = c(1,4,5,8,9,11,16,17,19,21,24,25,28,29,31,34,36),
+    sequence = rep('RT', times=17),
+    auc1 = c(2849,2790,2112,1736,1356,1775,2997,1973,1454,2469,1584,4004,1944,
+    1175,1696,1737,2040),
+    auc2 = c(2230,2864,1744,1882,1175,1585,2237,1778,1297,2023,1855,2449,1593,
+    1147,1801,1655,2199),
+    cmax1 = c(499,733,344,342,357,442,425,423,256,392,316,465,502,248,390,425,
+    464),
+    cmax2 = c(436,416,418,437,240,286,332,407,348,480,373,625,326,221,350,319,
+    384)
+)
+
+TR <- data.frame(
+    subject= c(2,3,6,7,10,12,15,18,20,22,23,26,27,30,35),
+    sequence = rep('TR', times=15),
+    auc1 = c(2025,2090,2006,2202,1838,1898,1129,2014,1900,1763,1678,2271,1986,
+    2519,1560),
+    auc2 = c(2000,1826,1881,1935,1602,2504,1036,1938,1730,1472,1336,2389,1857,
+    1941,1629),
+    cmax1 = c(438,535,443,446,310,323,308,552,355,213,487,422,560,527,463),
+    cmax2 = c(361,558,681,481,340,331,243,427,401,177,412,731,461,400,372)
+)
+# Concatenate sequences
+data_wide <- rbind(RT,TR)
+
+head(data_wide)
+#write.csv(data_wide,"C:\\Users\\user\\Documents\\Pharma DA\\BE\\minitab_wide.csv",
+#          row.names = FALSE)
+```
+## Reshape dataframe
+--Melt AUC and Cmax--
+```{r}
+auc_long <- reshape(
+  data_wide[, c("subject", "sequence", "auc1", "auc2")],
+  varying = c("auc1", "auc2"),
+  v.names = "auc",
+  timevar = "period",
+  times = c(1,2),
+  direction = "long"
+)
+
+cmax_long <- reshape(
+  data_wide[, c("subject","sequence","cmax1","cmax2")],
+  varying = c("cmax1", "cmax2"),
+  v.names = "cmax",
+  timevar = "period",
+  times = c(1,2),
+  direction = "long"
+)
+
+# Merged long datasets
+merged <- merge(
+  auc_long[, c("subject","sequence","period","auc")],
+  cmax_long[, c("subject","sequence","period","cmax")],
+  by = c("subject", "sequence", "period")
+)
+
+# Create formulation column
+merged$formulation <- ifelse(
+  merged$sequence =="RT" & merged$period == 1 |
+  merged$sequence == "TR" & merged$period == 2,
+  "R", "T"
+)
+# Code effects as factors
+merged$subject <- factor(merged$subject)
+merged$period <- factor(merged$period)
+merged$sequence <- factor(merged$sequence, levels=c("RT","TR"))
+merged$formulation <- factor(merged$formulation, levels=c("R","T"))
+
+# Log transform measures
+merged$log.auc <- log(merged$auc)
+merged$log.cmax <- log(merged$cmax)
+
+# Drop untransformed measures and reorder columns
+data <- merged[,c("subject","sequence","period","formulation", "log.auc",
+                "log.cmax")]
+
+head(data)
+```
+## Visualization
+#### 1. Subject Profile Plots
+```{r}
+# X positions for period-formulation value
+x_pos_map <- c(
+  "RT 1" = 1.0,
+  "RT 2" = 1.5,
+  "TR 1" = 2.5,
+  "TR 2" = 3.0
+)
+# Plotting function
+paired_plot <- function(data,response, y_title){
+  df <- data
+  df$x_num = unname(x_pos_map[paste(df$sequence, df$period)])
+  
+  ggplot(
+    df,
+    aes(
+    x = x_num,
+    y = .data[[response]],
+    group = subject
+    )
+  ) + 
+  geom_line(
+        linewidth = 0.5,
+        color="black"
+  ) + 
+  geom_point(
+        shape = 1,
+        size = 2,
+        stroke = 0.8
+  )+
+  # X tick labels
+  scale_x_continuous(
+    breaks = c(1.0, 1.5, 2.5, 3.0),
+    labels = c("R", "T", "T", "R"),
+    limits = c(0.7, 3.3)
+  ) +
+  scale_y_continuous(
+    breaks = seq(5, 9, 1)
+  ) +
+  coord_cartesian(
+    ylim = c(5, 9),
+    clip = "off"
+  ) + 
+  # Add sequence annotations
+  annotate(
+    "text",
+    x = c(1.25, 2.75),
+    y = 4.4,
+    label = c("Sequence 1", "Sequence 2"),
+    size = 3.2,
+    color = "black"
+  ) + 
+  labs(
+    x = NULL,
+    y = y_title,
+    title =paste("Subject Profile:", y_title)
+  ) + 
+  
+  theme_classic() + 
+  
+  theme(
+    plot.title = element_text(hjust=0.5, size=11, face="plain"),
+    axis.text = element_text(color="black", size=9),
+    axis.title.y = element_text(size=10),
+    axis.ticks.x = element_blank(),
+    plot.margin = margin(c(t=5.5, r=5.5, b=24, l=5.5))
+  )
+}
+
+# Create figure objects
+plot_auc <- paired_plot(data, "log.auc","logAUC")
+plot_cmax <- paired_plot(data, "log.cmax", "logCmax")
+
+# Render figure objects
+plot_auc + plot_cmax + 
+    plot_layout(ncol=2)
+```
+The Subject Profile plots for both AUC and Cmax do not show any consistent 
+formulation effects as the line cross each other. Measurements were more spread 
+out in Sequence 1 for AUC, suggesting higher between subject variability in the 
+sequence. There is a general decrease in values in Period 2 for both sequences,
+suggesting a significant period effect.
+
+#### 2. Paired-Agreement Plots  
+##### Formulation difference and Period difference
+```{r fig.width=10, fig.height=6}
+# Reshape data to wide format
+data_wide <- function(data, response, by_var="formulation"){
+  reshape(
+   data[, c("subject","sequence",by_var, response)],
+   idvar = c("subject","sequence"),
+   timevar = by_var,
+   v.names = response,
+   direction = "wide"
+  )
+}
+# Plot paired agreement 
+agreement_plot <- function(data, response, by_var="formulation",plot_title){
+ df_wide <- data_wide(data, response, by_var = by_var)
+ names(df_wide) <- c("subject", "sequence", "x_val", "y_val")
+ 
+ prefix <- if(by_var=="formulation"){
+   "Formulation difference:"
+ }else{
+   "Period difference:"
+ }
+ 
+ ggplot(
+    df_wide,
+    aes(x = x_val, y = y_val,color = sequence)
+    ) +
+  geom_abline(intercept = 0, slope = 1, color = "black", linewidth= 0.5) +
+  geom_point(size=2, stroke= 0.6) +
+  scale_x_continuous(breaks = seq(5,9,1)) +
+  scale_y_continuous(breaks = seq(5,9,1)) + 
+  coord_fixed(ratio = 1, xlim = c(5,9), ylim = c(5,9)) +
+  labs(
+    title = paste(prefix, plot_title),
+    x = "Reference",
+    y = "Test"
+  ) + 
+  theme_bw() + 
+  theme(
+    panel.grid = element_blank(),
+    panel.border = element_rect(color = "black", fill = NA, linewidth = 0.6),
+    plot.title = element_text(hjust = 0.2, size = 11, face = "plain"),
+    axis.text = element_text(color = "black", size = 9),
+    axis.title = element_text(size = 10)
+  )
+}
+# Create plots
+p_form_auc <- agreement_plot(data, "log.auc","formulation","logAUC")
+p_form_cmax <- agreement_plot(data, "log.cmax","formulation", "logCmax")
+p_period_auc <- agreement_plot(data, "log.auc","period","logAUC")
+p_period_cmax <- agreement_plot(data, "log.cmax","period", "logCmax")
+
+# Display plots
+(p_form_auc + p_form_cmax) / (p_period_auc + p_period_cmax) +
+    plot_layout(guides = "collect")
+```
+Paired plots for the Test and Reference formulation show variability as the lines do not align along the Identity line (Y=X). In both formulations, the Reference formulation has more values below the line, suggesting lower bioavailability and lower maximum concentration for the Reference formulation. Period differences are more muted bt most points are located below the Identity line in the AUC plot. For Cmax, the Reference population is predominantly below the identity line; suggesting some carryover effect. 
+The significance of the observed effects will be assessed in the statistical analysis. 
+
+## Statistical Analysis  
+#### Summary table (raw AUC, Cmax): BTIF Sec 6.2(c) - Pharmacy and Poisons Board
+```{r}
+subset.T <- (subset(merged, formulation=="T"))[, c('subject','formulation',
+                                                   'auc','cmax')]
+subset.R <- subset(merged, formulation=="R")[, c('subject','formulation', 
+                                                 'auc','cmax')]
+ppb.raw.table <- data.frame(
+  parameter = rep(c('AUC','Cmax'), each=2),
+  formulation = rep(c("Test", "Reference"), times=2),
+    arithmetic.mean = c(
+    mean(subset.T$auc), mean(subset.R$auc), 
+    mean(subset.T$cmax), mean(subset.R$cmax)),
+  standard.deviation = c(
+    sd(subset.T$auc), sd(subset.R$auc), 
+    sd(subset.T$cmax), sd(subset.R$cmax))
+)
+ppb.raw.table$CV.percent.inter <- round((ppb.raw.table$standard.deviation / 
+  ppb.raw.table$arithmetic.mean)*100,2)
+ppb.raw.table
+```
+### Fit a linear fixed effects model using lmerTest package
+```{r}
+# AUC
+fit_lme_auc <- lmer(
+  log.auc ~ sequence + period + formulation +
+    (1|sequence:subject),
+  data= data,
+  REML=TRUE
+)
+# CMAX
+fit_lme_cmax <- lmer(
+  log.cmax ~ sequence + period + formulation +
+    (1|sequence:subject),
+  data= data,
+  REML= TRUE
+)
+```
+### Point estimates
+#### Variance within
+```{r}
+var.w.auc <- sigma(fit_lme_auc)**2
+var.w.cmax <- sigma(fit_lme_cmax)**2
+```
+#### Least square means
+```{r}
+emm.auc <- emmeans(fit_lme_auc, ~formulation, lmer.diff='kenward-roger')
+emm.auc.df <- as.data.frame(emm.auc)
+emm.cmax <- emmeans(fit_lme_cmax, ~formulation, lmer.diff='kenward-roger')
+emm.cmax.df <- as.data.frame(emm.cmax)
+```
+#### Extract estimated marginal means
+```{r}
+mu.T.auc <- round(emm.auc.df[emm.auc.df$formulation=="T", "emmean"],3)
+mu.R.auc <- round(emm.auc.df[emm.auc.df$formulation=="R", "emmean"],3)
+mu.T.cmax <- round(emm.cmax.df[emm.cmax.df$formulation=="T","emmean"],3)
+mu.R.cmax <- round(emm.cmax.df[emm.cmax.df$formulation=="R","emmean"],3)
+
+```
+#### Geometric mean ratio (GMR) and confidence interval (CI)
+```{r}
+tr_auc <- as.data.frame(contrast(emm.auc, method =list("ABE for logAUC" = 
+                                c(-1,1)),infer = c(TRUE,TRUE), level = 0.90))
+gmr.ci.auc <- tr_auc[,c("estimate","df","lower.CL", "upper.CL")]
+tr_cmax <- as.data.frame(contrast(emm.cmax, method = list("ABE for logCmax" = 
+                                c(-1,1)),infer = c(TRUE,TRUE), level = 0.90))
+gmr.ci.cmax <- tr_cmax[, c("estimate","df","lower.CL", "upper.CL")]
+
+```
+#### Print outs
+```{r}
+summary(fit_lme_auc)
+```
+Random effects show that between subjects variance (0.052) explains most of the 
+variability in the study (over 80%) compared to the within-subject variance of 
+0.011. While the coefficient estimate for period effects (Period 2 - Period 1)
+shows significance at 95% confidence level, this is expected in 2X2 Crossover 
+study designs. Sequence effects are not significant at both 90% and 95%
+confidence level (p=0.674). The correlation matrix shows no significant
+correlation between the fixed effects, with 0.000 correlation between period/
+formulation and sequence, confirming no systemic bias in the randomization of
+subjects in the two sequences and 100% study completion.
+```{r}
+summary(fit_lme_cmax)
+```
+##### Geometric Mean Ratio and Confidence Interval: AUC
+```{r}
+tr_auc
+```
+##### Geometric Mean Ratio and Confidence Interval: Cmax
+```{r}
+tr_cmax
+```
+#### BTIF Table 7-Pharmacy and Poisons Board
+```{r}
+ppb.stats <- data.frame(
+  Parameter = c('AUC', 'Cmax'),
+  Test = c(mu.T.auc, mu.T.cmax),
+  Reference = c(mu.R.auc, mu.R.cmax),
+  'GMR%' = sprintf("%.2f", c(exp(gmr.ci.auc$estimate)*100,  exp(gmr.ci.cmax$estimate)*100)),
+  'CI_90%' = c(
+    sprintf("%.2f - %.2f", exp(gmr.ci.auc$lower.CL) * 100, exp(gmr.ci.auc$upper.CL) * 100),
+    sprintf("%.2f - %.2f", exp(gmr.ci.cmax$lower.CL) * 100, exp(gmr.ci.cmax$upper.CL) * 100)
+  ),
+  'df_kenward-roger'= c(gmr.ci.auc$df, gmr.ci.cmax$df),
+  'CV%' = sprintf("%.2f" ,c(100*sqrt(exp(var.w.auc)-1), 100*sqrt(exp(var.w.cmax)-1))),
+  check.names = FALSE
+)
+ppb.stats
+
+```
+The 90% confidence interval for both AUC (94.07-102.84) and Cmax (89.30-105.0) 
+is well withing the upper and lower limit (80 - 125), indicating that Test 
+product is bio equivalent to the Reference product in the trial. 
+
+
+
+
+
+
+
+
